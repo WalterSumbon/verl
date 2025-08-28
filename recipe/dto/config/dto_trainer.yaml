@@ -1,0 +1,118 @@
+# DTO (Dual Thinking Optimization) Training Configuration
+
+# Model configuration
+model:
+  path: "Qwen/Qwen2.5-7B-Instruct"  # Path to your reasoning model
+  trust_remote_code: true
+  torch_dtype: "bfloat16"
+
+# DTO specific configuration
+dto:
+  beta: 0.1                        # Temperature parameter for contrastive loss
+  thinking_temperature: 0.8        # Temperature for generating diverse thinking processes
+  num_thinking_samples: 2          # Number of thinking processes to generate per prompt
+  use_reward_model: false          # Whether to use reward model for thinking evaluation
+  think_start_tag: "<think>"       # Start tag for thinking content
+  think_end_tag: "</think>"        # End tag for thinking content
+
+# Data configuration
+data:
+  train_batch_size: 32             # Number of prompts per training batch
+  eval_batch_size: 16              # Number of prompts per evaluation batch
+  max_prompt_length: 512           # Maximum input prompt length
+  max_response_length: 1024        # Maximum response length (including thinking)
+  dataset_path: "data/reasoning_dataset.jsonl"  # Path to training dataset
+  eval_dataset_path: "data/reasoning_eval.jsonl"  # Path to evaluation dataset
+
+# Training configuration
+training:
+  num_iterations: 1000             # Total number of training iterations
+  checkpoint_interval: 100         # Save checkpoint every N iterations
+  eval_interval: 50                # Evaluate every N iterations
+  checkpoint_dir: "./checkpoints/dto"  # Directory to save checkpoints
+  learning_rate: 1e-5              # Learning rate for optimization
+  weight_decay: 0.01               # Weight decay for regularization
+  warmup_steps: 100                # Number of warmup steps
+  max_grad_norm: 1.0               # Maximum gradient norm for clipping
+
+# Actor rollout reference configuration  
+actor_rollout_ref:
+  model:
+    path: "Qwen/Qwen2.5-7B-Instruct"
+    trust_remote_code: true
+  strategy: "fsdp"                 # Training strategy: fsdp or ddp
+  
+  # Actor-specific settings
+  actor:
+    optim:
+      lr: 1e-5
+      weight_decay: 0.01
+      betas: [0.9, 0.95]
+    
+    # DTO-specific actor settings
+    dto_beta: 0.1
+    thinking_temperature: 0.8
+    num_thinking_samples: 2
+    
+    # Generation settings
+    rollout:
+      temperature: 0.8
+      top_p: 0.9
+      max_new_tokens: 512
+      do_sample: true
+
+# Reward model configuration (optional)
+reward_model:
+  enable: false
+  model:
+    path: "path/to/reward/model"
+  strategy: "fsdp"
+
+# Ray configuration
+ray:
+  cluster:
+    num_nodes: 1                   # Number of nodes in Ray cluster
+    num_gpus_per_node: 8           # Number of GPUs per node
+    num_cpus_per_node: 64          # Number of CPUs per node
+
+# Resource allocation
+resources:
+  actor_rollout_ref:
+    num_gpus: 4                    # GPUs for actor model
+    num_cpus: 16                   # CPUs for actor model
+  reward_model:
+    num_gpus: 2                    # GPUs for reward model (if enabled)
+    num_cpus: 8                    # CPUs for reward model (if enabled)
+
+# Tracking and logging
+tracking:
+  enable: true
+  backend: "wandb"                 # Tracking backend: wandb, tensorboard, or mlflow
+  project_name: "dto-reasoning"    # Project name for tracking
+  experiment_name: "dto-experiment"  # Experiment name
+  tags: ["dto", "reasoning", "contrastive"]  # Tags for the experiment
+
+# Logging configuration
+logging:
+  level: "INFO"                    # Logging level
+  log_file: "dto_training.log"     # Log file path
+  console_output: true             # Whether to log to console
+
+# Distributed training settings
+distributed:
+  backend: "nccl"                  # Backend for distributed training
+  init_method: "env://"            # Initialization method
+  world_size: 1                    # Total number of processes
+  rank: 0                          # Rank of current process
+
+# Evaluation settings
+evaluation:
+  metrics: ["accuracy", "preference_agreement"]  # Metrics to compute
+  save_predictions: true           # Whether to save model predictions
+  prediction_file: "predictions.jsonl"  # File to save predictions
+
+# Memory optimization
+memory:
+  gradient_checkpointing: true     # Enable gradient checkpointing
+  cpu_offload: false               # Offload parameters to CPU
+  mixed_precision: "bf16"          # Mixed precision training
